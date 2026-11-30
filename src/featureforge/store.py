@@ -113,13 +113,13 @@ def validate(raw: dict) -> dict:
         if stamp.tzinfo is None:
             raise ValueError("event_time needs timezone")
         event["event_time"] = stamp.astimezone(timezone.utc).isoformat()
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("invalid event_time; use timezone-aware ISO 8601") from exc
     if isinstance(event["amount"], bool) or not isinstance(event["amount"], (int, float)):
         raise ValueError("amount must be numeric")
-    event["amount"] = float(event["amount"])
     if not 0 < event["amount"] <= 1_000_000:
         raise ValueError("amount out of range")
+    event["amount"] = float(event["amount"])
     label = raw.get("label")
     if label is not None and (type(label) is not int or label not in (0, 1)):
         raise ValueError("label must be 0 or 1")
