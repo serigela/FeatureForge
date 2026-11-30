@@ -21,3 +21,18 @@ class BoundaryTests(unittest.TestCase):
             with connect(Path(root) / "db") as connection:
                 self.assertEqual(ingest(connection, source),
                                  dict(accepted=1, duplicates=0, quarantined=2))
+
+    def test_collision_compares_the_winning_payload(self):
+        with tempfile.TemporaryDirectory() as root:
+            with connect(Path(root) / "db") as connection:
+                connection.execute("""CREATE TEMP TRIGGER competitor BEFORE INSERT ON events
+                    WHEN NEW.amount = 20 BEGIN
+                    INSERT INTO events VALUES
+                    (NEW.event_id,NEW.user_id,NEW.event_time,10,NEW.merchant_category,
+                     NEW.device_id,NEW.label,NEW.ingested_at);
+                    END""")
+                payload = event()
+                payload["amount"] = 20
+                with self.assertRaisesRegex(ValueError, "different data"):
+                    insert_event(connection, validate(payload))
+                self.assertFalse(insert_event(connection, validate(event())))

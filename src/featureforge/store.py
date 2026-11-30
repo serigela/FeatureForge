@@ -128,20 +128,23 @@ def validate(raw: dict) -> dict:
 
 
 def insert_event(connection: sqlite3.Connection, event: dict) -> bool:
-    existing = connection.execute("SELECT * FROM events WHERE event_id=?", (event["event_id"],)).fetchone()
-    if existing:
-        fields = ("user_id", "event_time", "amount", "merchant_category", "device_id", "label")
-        if any(existing[key] != event[key] for key in fields):
-            raise ValueError("event_id already exists with different data")
-        return False
     now = datetime.now(timezone.utc).isoformat()
     cursor = connection.execute(
-        """INSERT OR IGNORE INTO events
+        """INSERT INTO events
         (event_id,user_id,event_time,amount,merchant_category,device_id,label,ingested_at)
-        VALUES (:event_id,:user_id,:event_time,:amount,:merchant_category,:device_id,:label,:ingested_at)""",
+        VALUES (:event_id,:user_id,:event_time,:amount,:merchant_category,:device_id,:label,:ingested_at)
+        ON CONFLICT(event_id) DO NOTHING""",
         {**event, "ingested_at": now},
     )
-    return cursor.rowcount == 1
+    if cursor.rowcount == 1:
+        return True
+    existing = connection.execute(
+        "SELECT * FROM events WHERE event_id=?", (event["event_id"],)
+    ).fetchone()
+    fields = ("user_id", "event_time", "amount", "merchant_category", "device_id", "label")
+    if any(existing[key] != event[key] for key in fields):
+        raise ValueError("event_id already exists with different data")
+    return False
 
 
 def ingest(connection: sqlite3.Connection, path: str | Path) -> dict:
