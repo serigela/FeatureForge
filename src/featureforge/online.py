@@ -1,6 +1,7 @@
 """Materialized online features and checks against offline recomputation."""
 
 import json
+import math
 import sqlite3
 from datetime import datetime, timezone
 
@@ -87,6 +88,13 @@ def parity_report(connection: sqlite3.Connection, max_age_seconds: int = 300,
         missing = [name for name in FEATURE_NAMES if name not in actual]
         if missing:
             mismatches.append({"event_id": row["event_id"], "missing_features": missing})
+            continue
+        invalid = [name for name in FEATURE_NAMES
+                   if isinstance(actual[name], bool)
+                   or not isinstance(actual[name], (int, float))
+                   or not math.isfinite(actual[name])]
+        if invalid:
+            mismatches.append({"event_id": row["event_id"], "invalid_features": invalid})
             continue
         delta = max(abs(expected[name] - actual[name]) for name in FEATURE_NAMES)
         max_delta = max(max_delta, delta)
