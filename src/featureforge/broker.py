@@ -1,6 +1,7 @@
 """Durable at-least-once event broker with leases, retries, and dead letters."""
 
 import json
+import math
 import sqlite3
 import time
 import uuid
@@ -30,6 +31,10 @@ def publish(connection: sqlite3.Connection, raw: dict, now: float | None = None)
 
 def claim(connection: sqlite3.Connection, now: float | None = None, lease_seconds: int = 30) -> dict | None:
     instant = time.time() if now is None else now
+    if not math.isfinite(instant) or not math.isfinite(lease_seconds) or lease_seconds <= 0:
+        raise ValueError("claim time must be finite and lease duration positive and finite")
+    if not math.isfinite(instant + lease_seconds):
+        raise ValueError("lease expiration must be finite")
     connection.execute("BEGIN IMMEDIATE")
     try:
         row = connection.execute(
