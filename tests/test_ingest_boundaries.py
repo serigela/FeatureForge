@@ -36,3 +36,15 @@ class BoundaryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "different data"):
                     insert_event(connection, validate(payload))
                 self.assertFalse(insert_event(connection, validate(event())))
+
+    def test_earliest_supported_timestamp_can_be_featurized(self):
+        from featureforge.features import compute
+        payload = event()
+        payload["event_time"] = "0001-01-01T00:00:00+00:00"
+        payload = validate(payload)
+        with tempfile.TemporaryDirectory() as root:
+            with connect(Path(root) / "db") as connection:
+                insert_event(connection, payload)
+                features = compute(connection, payload)
+                self.assertEqual(features["count_24h"], 0)
+                self.assertEqual(features["amount_24h"], 0)

@@ -14,7 +14,11 @@ def compute(connection: sqlite3.Connection, event: dict) -> dict[str, float]:
     import math
 
     stamp = datetime.fromisoformat(event["event_time"])
-    since = (stamp - timedelta(hours=24)).isoformat()
+    try:
+        since = (stamp - timedelta(hours=24)).isoformat()
+    except OverflowError:
+        since = stamp.replace(year=1, month=1, day=1, hour=0, minute=0,
+                              second=0, microsecond=0).isoformat()
     history = connection.execute(
         """SELECT amount, device_id, event_time FROM events
         WHERE user_id=? AND (event_time < ? OR (event_time = ? AND event_id < ?))
